@@ -1,0 +1,61 @@
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+
+from render import BUCKET_COLORS, hour_color, render_clock, render_stats_card  # noqa: E402
+from stats import Stats  # noqa: E402
+
+S = Stats(
+    total=1234,
+    by_hour=[1] * 24,
+    by_weekday=[0, 5, 0, 0, 0, 0, 0],
+    night_ratio=0.191,
+    peak_hour=14,
+    peak_weekday=1,
+    public_repos=54,
+)
+EMPTY = Stats(0, [0] * 24, [0] * 7, 0.0, None, None, 0)
+D = date(2026, 11, 29)
+
+
+class TestRender(unittest.TestCase):
+    def test_hour_color_buckets(self):
+        self.assertEqual(
+            [hour_color(h) for h in (0, 5, 6, 12, 18, 23)],
+            [BUCKET_COLORS[k] for k in ("night", "night", "morning", "day", "evening", "evening")],
+        )
+
+    def test_clock_is_valid_svg_with_labels(self):
+        svg = render_clock(S, D)
+        ET.fromstring(svg)
+        for s in ("커밋 시간대", "최다 14시", "공개 레포 기준 · 2026-11-29 갱신"):
+            self.assertIn(s, svg)
+
+    def test_stats_card_values(self):
+        svg = render_stats_card(S, D)
+        ET.fromstring(svg)
+        for s in ("1,234", "19.1%", "화요일", "14시", "54", "공개 레포 기준 · 2026-11-29 갱신"):
+            self.assertIn(s, svg)
+
+    def test_clock_hour_labels_clear_footer(self):
+        root = ET.fromstring(render_clock(S, D))
+        ns = "{http://www.w3.org/2000/svg}"
+        texts = {t.text: float(t.get("y")) for t in root.iter(f"{ns}text")}
+        footer_y = texts["공개 레포 기준 · 2026-11-29 갱신"]
+        self.assertLess(texts["12"], footer_y - 12)
+
+    def test_stats_card_handles_empty(self):
+        svg = render_stats_card(EMPTY, D)
+        ET.fromstring(svg)
+        self.assertIn("0.0%", svg)
+        clock = render_clock(EMPTY, D)  # max=0이어도 예외 없음
+        ET.fromstring(clock)
+        self.assertIn("최다 -", clock)
+
+
+if __name__ == "__main__":
+    unittest.main()
