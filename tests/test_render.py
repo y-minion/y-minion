@@ -6,7 +6,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
-from render import BUCKET_COLORS, hour_color, render_clock, render_stats_card  # noqa: E402
+from render import (  # noqa: E402
+    BUCKET_COLORS,
+    hour_color,
+    render_clock,
+    render_projects_table,
+    render_stats_card,
+    replace_section,
+)
 from stats import Stats  # noqa: E402
 
 S = Stats(
@@ -55,6 +62,37 @@ class TestRender(unittest.TestCase):
         clock = render_clock(EMPTY, D)  # max=0이어도 예외 없음
         ET.fromstring(clock)
         self.assertIn("최다 -", clock)
+
+
+class TestReadme(unittest.TestCase):
+    def test_table(self):
+        t = render_projects_table([{"name": "a", "status": "Done", "note": "n", "url": "https://x"}])
+        self.assertEqual(t.splitlines()[0], "| Project | Status | Note |")
+        self.assertIn("| [a](https://x) | Done | n |", t)
+
+    def test_no_url_renders_plain_name(self):
+        t = render_projects_table([{"name": "a", "status": "Build", "note": "n"}])
+        self.assertIn("| a | Build | n |", t)
+
+    def test_pipe_escaped(self):
+        t = render_projects_table([{"name": "a", "status": "Done", "note": "x | y", "url": "u"}])
+        self.assertIn("x \\| y", t)
+
+    def test_bad_status_raises(self):
+        with self.assertRaises(ValueError):
+            render_projects_table([{"name": "a", "status": "Abandoned", "note": "", "url": "u"}])
+
+    def test_replace_section_idempotent(self):
+        r = "head\n<!-- START:projects -->\nold\n<!-- END:projects -->\ntail"
+        once = replace_section(r, "projects", "new")
+        self.assertEqual(replace_section(once, "projects", "new"), once)
+        self.assertIn("head", once)
+        self.assertIn("tail", once)
+        self.assertNotIn("old", once)
+
+    def test_missing_marker_raises(self):
+        with self.assertRaises(ValueError):
+            replace_section("no markers", "projects", "x")
 
 
 if __name__ == "__main__":

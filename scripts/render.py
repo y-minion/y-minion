@@ -107,3 +107,28 @@ def render_stats_card(stats: Stats, updated: date) -> str:
         if i < len(rows) - 1:
             parts.append(f'<line x1="20" y1="{y + 13}" x2="{W - 20}" y2="{y + 13}" stroke="{BORDER}"/>')
     return _frame("커밋 통계", "".join(parts), updated)
+
+
+STATUSES = ("Done", "Failed", "Running", "Build")
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|")
+
+
+def render_projects_table(projects: list[dict]) -> str:
+    lines = ["| Project | Status | Note |", "|---|---|---|"]
+    for p in projects:
+        if p["status"] not in STATUSES:
+            raise ValueError(f"{p['name']}: status must be one of {STATUSES}, got {p['status']!r}")
+        name = f"[{_cell(p['name'])}]({p['url']})" if p.get("url") else _cell(p["name"])
+        lines.append(f"| {name} | {p['status']} | {_cell(p['note'])} |")
+    return "\n".join(lines)
+
+
+def replace_section(readme: str, name: str, content: str) -> str:
+    start, end = f"<!-- START:{name} -->", f"<!-- END:{name} -->"
+    i, j = readme.find(start), readme.find(end)
+    if i == -1 or j == -1 or j < i:
+        raise ValueError(f"README에 {start} … {end} 마커가 없습니다")
+    return readme[: i + len(start)] + "\n" + content + "\n" + readme[j:]
