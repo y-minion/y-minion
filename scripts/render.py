@@ -113,7 +113,8 @@ STATUSES = ("Done", "Failed", "Running", "Build")
 
 
 def _cell(text: str) -> str:
-    return text.replace("|", "\\|")
+    one_line = " ".join(text.split())  # 줄바꿈이 표 행을 끊지 않게
+    return one_line.replace("|", "\\|")
 
 
 def render_projects_table(projects: list[dict]) -> str:

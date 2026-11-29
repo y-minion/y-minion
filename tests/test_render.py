@@ -78,6 +78,11 @@ class TestReadme(unittest.TestCase):
         t = render_projects_table([{"name": "a", "status": "Done", "note": "x | y", "url": "u"}])
         self.assertIn("x \\| y", t)
 
+    def test_newline_in_cell_stays_on_one_row(self):
+        t = render_projects_table([{"name": "a", "status": "Done", "note": "x\ny\r\nz", "url": "u"}])
+        self.assertEqual(len(t.splitlines()), 3)
+        self.assertIn("| x y z |", t)
+
     def test_bad_status_raises(self):
         with self.assertRaises(ValueError):
             render_projects_table([{"name": "a", "status": "Abandoned", "note": "", "url": "u"}])
